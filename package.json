@@ -1,0 +1,15 @@
+{
+  "name": "biblioteca-up-basico",
+  "version": "0.1.0",
+  "description": "Gestor de libros y préstamos con SQLite para el taller básico Claude Code + Git de UP Phygital Lab",
+  "type": "module",
+  "scripts": {
+    "test": "node --disable-warning=ExperimentalWarning --test",
+    "start": "node --disable-warning=ExperimentalWarning src/cli.js listar",
+    "cli": "node --disable-warning=ExperimentalWarning src/cli.js"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "license": "MIT"
+}

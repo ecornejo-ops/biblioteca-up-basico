@@ -1,0 +1,13 @@
+node_modules/
+.env
+.env.*
+*.log
+.DS_Store
+
+# Base de datos local (se crea sola al usar la CLI)
+datos/*.db
+datos/*.db-*
+
+# Configuración personal de Claude Code
+CLAUDE.local.md
+.claude/settings.local.json

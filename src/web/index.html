@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Biblioteca UP</title>
+<style>
+  :root {
+    --fondo: #f5f6f8; --panel: #fff; --texto: #1d2330; --suave: #667085; --borde: #e3e6eb;
+    --marca: #2f5bd3; --ok: #12805c; --ok-f: #e3f5ee; --alerta: #b42318; --alerta-f: #fdecea;
+    --aviso: #9a6700; --aviso-f: #fff4d6;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--fondo); color: var(--texto); }
+  header { background: var(--marca); color: #fff; padding: 18px 24px; }
+  header h1 { margin: 0; font-size: 22px; }
+  header p { margin: 2px 0 0; opacity: .85; font-size: 14px; }
+  main { max-width: 1240px; margin: 0 auto; padding: 20px 16px 60px; display: grid; gap: 18px; grid-template-columns: 2fr 1fr; align-items: start; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .columna { display: grid; gap: 18px; }
+  section { background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 16px 18px; }
+  h2 { margin: 0 0 12px; font-size: 17px; }
+  .fila { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  input { font: inherit; padding: 8px 10px; border: 1px solid var(--borde); border-radius: 8px; min-width: 0; }
+  input[type=number] { width: 70px; }
+  button { font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--marca); background: var(--marca); color: #fff; cursor: pointer; white-space: nowrap; }
+  button.sec { background: #fff; color: var(--marca); }
+  button:hover { filter: brightness(1.08); }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--borde); vertical-align: middle; }
+  th { color: var(--suave); font-weight: 600; font-size: 13px; }
+  td.isbn { font-family: ui-monospace, Consolas, monospace; font-size: 13px; color: var(--suave); }
+  .estado { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 13px; font-weight: 600; }
+  .disponible { background: var(--ok-f); color: var(--ok); }
+  .prestado { background: var(--aviso-f); color: var(--aviso); }
+  .acciones { display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
+  .vacio { color: var(--suave); padding: 14px 0; }
+  #avisos { position: fixed; right: 16px; bottom: 16px; display: grid; gap: 8px; max-width: 380px; }
+  .aviso { padding: 12px 14px; border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.12); background: var(--ok-f); color: var(--ok); border: 1px solid currentColor; }
+  .aviso.error { background: var(--alerta-f); color: var(--alerta); }
+  .nota { color: var(--suave); font-size: 13px; margin: 8px 0 0; }
+  pre { margin: 0; background: #f0f2f5; padding: 10px; border-radius: 8px; overflow: auto; font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Biblioteca UP</h1>
+  <p>Catálogo de la biblioteca · taller básico Claude Code + Git</p>
+</header>
+
+<main>
+  <!-- Columna principal: el catálogo -->
+  <div class="columna">
+    <section>
+      <h2>Catálogo</h2>
+      <div class="fila">
+        <input id="q" placeholder="Buscar por título (prueba: «Pedro» y «pedro»)" style="flex:1">
+        <button id="buscar">Buscar</button>
+        <button id="todos" class="sec">Ver todos</button>
+      </div>
+      <table>
+        <thead><tr><th>ISBN</th><th>Título</th><th>Autor</th><th>Estado</th><th></th></tr></thead>
+        <tbody id="libros"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <!-- Columna lateral: paneles -->
+  <div class="columna">
+    <section>
+      <h2>Buscar por ISBN</h2>
+      <div class="fila">
+        <input id="isbn" placeholder="ISBN (prueba: 123)" style="flex:1">
+        <button id="verIsbn">Ver</button>
+      </div>
+      <pre id="detalle">—</pre>
+    </section>
+  </div>
+</main>
+
+<div id="avisos"></div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  // Llama a la API del servidor (src/web/servidor.js). Si responde con error, lanza ese error.
+  async function api(metodo, ruta, cuerpo) {
+    const res = await fetch(ruta, {
+      method: metodo,
+      headers: { 'Content-Type': 'application/json' },
+      body: cuerpo ? JSON.stringify(cuerpo) : undefined,
+    });
+    const datos = await res.json();
+    if (!res.ok) throw new Error(datos.error);
+    return datos;
+  }
+
+  // Muestra un aviso en la esquina: verde si salió bien, rojo si hubo error.
+  function avisar(texto, esError = false) {
+    const div = document.createElement('div');
+    div.className = 'aviso' + (esError ? ' error' : '');
+    div.textContent = texto;
+    $('avisos').append(div);
+    setTimeout(() => div.remove(), 6000);
+  }
+
+  const celda = (texto, clase) => {
+    const td = document.createElement('td');
+    if (clase) td.className = clase;
+    td.textContent = texto;
+    return td;
+  };
+
+  // Dibuja la tabla del catálogo. La última columna (acciones) está vacía por ahora.
+  async function cargarLibros(q = '') {
+    try {
+      const libros = await api('GET', '/api/libros' + (q ? '?q=' + encodeURIComponent(q) : ''));
+      const cuerpo = $('libros');
+      cuerpo.replaceChildren();
+      if (libros.length === 0) {
+        cuerpo.innerHTML = '<tr><td colspan="5" class="vacio">Sin resultados.</td></tr>';
+      }
+      for (const libro of libros) {
+        const tr = document.createElement('tr');
+        const estado = document.createElement('td');
+        estado.innerHTML = `<span class="estado ${libro.prestado ? 'prestado' : 'disponible'}">${libro.prestado ? 'prestado' : 'disponible'}</span>`;
+        const acciones = document.createElement('td');
+        acciones.className = 'acciones';
+        tr.append(celda(libro.isbn, 'isbn'), celda(libro.titulo), celda(libro.autor), estado, acciones);
+        cuerpo.append(tr);
+      }
+    } catch (e) { avisar(e.message, true); }
+  }
+
+  async function verIsbn() {
+    const isbn = $('isbn').value.trim();
+    if (!isbn) return;
+    try {
+      $('detalle').textContent = JSON.stringify(await api('GET', '/api/libros/' + encodeURIComponent(isbn)), null, 2);
+    } catch (e) {
+      $('detalle').textContent = 'Error: ' + e.message;
+      avisar(e.message, true);
+    }
+  }
+
+  $('buscar').onclick = () => cargarLibros($('q').value.trim());
+  $('q').onkeydown = (e) => { if (e.key === 'Enter') cargarLibros($('q').value.trim()); };
+  $('todos').onclick = () => { $('q').value = ''; cargarLibros(); };
+  $('verIsbn').onclick = verIsbn;
+  $('isbn').onkeydown = (e) => { if (e.key === 'Enter') verIsbn(); };
+  cargarLibros();
+</script>
+</body>
+</html>

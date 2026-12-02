@@ -6,7 +6,9 @@
   "scripts": {
     "test": "node --disable-warning=ExperimentalWarning --test",
     "start": "node --disable-warning=ExperimentalWarning src/cli.js listar",
-    "cli": "node --disable-warning=ExperimentalWarning src/cli.js"
+    "cli": "node --disable-warning=ExperimentalWarning src/cli.js",
+    "web": "node --disable-warning=ExperimentalWarning src/web/servidor.js",
+    "db:reiniciar": "node --disable-warning=ExperimentalWarning scripts/reiniciar-bd.js"
   },
   "engines": {
     "node": ">=22.13"

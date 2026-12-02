@@ -2,7 +2,7 @@ name: Tests
 
 on:
   push:
-    branches: ['**']   # cada push, de ramas y de main (se integra sin Pull Requests)
+    branches: ['**']   # cada push a main
 
 jobs:
   test:
